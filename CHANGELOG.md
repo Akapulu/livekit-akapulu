@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.7] - 2026-11-28
+
+- Lower `requires-python` to `>=3.10` so `uv add livekit-akapulu` works on
+  LiveKit's official `agent-starter-python` template (`>=3.10, <3.15`).
+
 ## [0.1.6] - 2026-11-25
 
 - Package README: drop Pipecat cross-references from status topics and wire
