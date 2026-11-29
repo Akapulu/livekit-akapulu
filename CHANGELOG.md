@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.8] - 2026-11-29
+
+- Fix missing Django `call_is_ready_at` on LiveKit calls: send
+  `{"type":"call_ready"}` on the audio socket before setting the local
+  ready event, and do not cancel the video-watch task when
+  `wait_until_call_ready` wins on that event (cancel was aborting the
+  send).
+
 ## [0.1.7] - 2026-11-28
 
 - Lower `requires-python` to `>=3.10` so `uv add livekit-akapulu` works on

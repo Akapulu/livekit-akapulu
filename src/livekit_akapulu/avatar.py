@@ -325,7 +325,6 @@ class AvatarSession(BaseAvatarSession):
         if self._ready_emitted or self._closed:
             return
         self._ready_emitted = True
-        self._call_ready.set()
         logger.info(
             "akapulu avatar call_is_ready after video_frames=%s",
             self._video_frames,
@@ -338,7 +337,11 @@ class AvatarSession(BaseAvatarSession):
                 "completion_percent": 100,
             }
         )
+        # Queue/send call_ready before unlocking waiters. wait_until_call_ready
+        # can win on _call_ready and must not cancel this task mid-send, or
+        # Django never gets call_is_ready_at.
         await self._send_or_queue(json.dumps({"type": "call_ready"}))
+        self._call_ready.set()
 
     def _on_video_watch_done(self, task: asyncio.Task) -> None:
         if task.cancelled():
@@ -453,6 +456,13 @@ class AvatarSession(BaseAvatarSession):
             timeout=timeout,
             return_when=asyncio.FIRST_COMPLETED,
         )
+        if self._call_ready.is_set():
+            # Ready path: never cancel the video watch. Cancelling it can abort
+            # _mark_call_ready after the local event and drop worker call_ready.
+            if ready_wait in pending:
+                ready_wait.cancel()
+                await asyncio.gather(ready_wait, return_exceptions=True)
+            return
         for task in pending:
             task.cancel()
         if pending:

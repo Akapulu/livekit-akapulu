@@ -92,6 +92,42 @@ def test_avatar_tells_worker_call_ready() -> None:
         raise RuntimeError("_mark_call_ready does not send call_ready on the audio socket")
     if "_send_or_queue" not in mark:
         raise RuntimeError("_mark_call_ready does not send call_ready via _send_or_queue")
+    send_at = mark.find("_send_or_queue")
+    set_at = mark.find("self._call_ready.set()")
+    if send_at < 0 or set_at < 0:
+        raise RuntimeError("_mark_call_ready missing send or _call_ready.set")
+    if send_at > set_at:
+        raise RuntimeError(
+            "_mark_call_ready must send call_ready before setting _call_ready"
+        )
+
+
+def test_wait_until_call_ready_does_not_cancel_watch_on_ready() -> None:
+    wait = _AVATAR.split("async def wait_until_call_ready(", 1)[1].split(
+        "async def _publish_status(", 1
+    )[0]
+    if "if self._call_ready.is_set():" not in wait:
+        raise RuntimeError(
+            "wait_until_call_ready does not special-case the ready path"
+        )
+    _before, rest = wait.split("if self._call_ready.is_set():", 1)
+    ready_path, after_ready = rest.split("for task in pending:", 1)
+    if "return" not in ready_path:
+        raise RuntimeError(
+            "wait_until_call_ready ready path must return before cancelling pending"
+        )
+    if "ready_wait.cancel()" not in ready_path:
+        raise RuntimeError(
+            "wait_until_call_ready ready path should only cancel ready_wait"
+        )
+    if "task.cancel()" in ready_path or "_video_watch_atask" in ready_path:
+        raise RuntimeError(
+            "wait_until_call_ready ready path must not cancel the video watch"
+        )
+    if "task.cancel()" not in after_ready:
+        raise RuntimeError(
+            "wait_until_call_ready failure path must still cancel pending tasks"
+        )
 
 
 if __name__ == "__main__":
@@ -100,5 +136,6 @@ if __name__ == "__main__":
     test_avatar_watches_subscribed_track_not_camera_source_filter()
     test_avatar_uses_shared_call_helpers()
     test_avatar_tells_worker_call_ready()
+    test_wait_until_call_ready_does_not_cancel_watch_on_ready()
     test_avatar_uses_session_id_not_landing_name()
     print("ok")
