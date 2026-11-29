@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.9] - 2026-11-29
+
+- Fix browser `call_is_ready` on LiveKit `STATUS_TOPIC`: `_mark_call_ready`
+  still sends the worker `call_ready` before `_call_ready.set()`, but
+  `_publish_status` now treats body `call_is_ready: true` as ready so the
+  browser gate is not stuck on false.
+
 ## [0.1.8] - 2026-11-29
 
 - Fix missing Django `call_is_ready_at` on LiveKit calls: send

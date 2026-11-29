@@ -102,6 +102,20 @@ def test_avatar_tells_worker_call_ready() -> None:
         )
 
 
+def test_publish_status_honors_body_ready_before_event() -> None:
+    """_mark_call_ready publishes before _call_ready.set(); STATUS_TOPIC must still say true."""
+    publish = _AVATAR.split("async def _publish_status(", 1)[1].split(
+        "async def _read_control_status(", 1
+    )[0]
+    if "ready_out = self._call_ready.is_set() or ready is True" not in publish:
+        raise RuntimeError(
+            "_publish_status must treat body call_is_ready True as ready "
+            "(publish happens before _call_ready.set)"
+        )
+    if '"call_is_ready": ready_out' not in publish:
+        raise RuntimeError("_publish_status payload must use ready_out")
+
+
 def test_wait_until_call_ready_does_not_cancel_watch_on_ready() -> None:
     wait = _AVATAR.split("async def wait_until_call_ready(", 1)[1].split(
         "async def _publish_status(", 1

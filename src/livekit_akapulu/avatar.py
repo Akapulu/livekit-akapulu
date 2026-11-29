@@ -493,10 +493,13 @@ class AvatarSession(BaseAvatarSession):
             raise RuntimeError("akapulu avatar status latest_update_text is missing")
         if type(percent) is not int:
             raise RuntimeError("akapulu avatar status completion_percent is missing")
-        # Worker status always claims call_is_ready false. Official ready is
-        # subscriber video frames (see _mark_call_ready), which also tells
-        # the worker to stamp Django call_is_ready_at.
-        ready_out = self._call_ready.is_set()
+        # Worker /v1/live status always claims call_is_ready false. Official
+        # ready is subscriber video frames (_mark_call_ready), which also
+        # tells the worker to stamp Django call_is_ready_at.
+        # _mark_call_ready publishes before _call_ready.set() so waiters do
+        # not cancel the watch mid-send — honor body["call_is_ready"] True
+        # here or the browser never sees ready on STATUS_TOPIC.
+        ready_out = self._call_ready.is_set() or ready is True
         if not self._room_can_publish():
             logger.info(
                 "akapulu avatar status skipped (room closed) ready=%s percent=%s",
