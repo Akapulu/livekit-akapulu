@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.10] - 2026-12-01
+
+- Finish outstanding `QueueAudioOutput` playout on interrupt even when no
+  audio has been forwarded yet (startup / pre-ready barge-in), so
+  `wait_for_playout` cannot hang.
+- Treat unexpected worker socket close as transport failure: complete pending
+  playout and raise instead of leaving the agent audio sink hung.
+
 ## [0.1.9] - 2026-11-29
 
 - Fix browser `call_is_ready` on LiveKit `STATUS_TOPIC`: `_mark_call_ready`
