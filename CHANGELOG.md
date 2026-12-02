@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.14] - 2026-12-01
+
+- On interrupt, report playback position as `min(sent PCM, wall clock since
+  playback started)` so chat truncation does not keep unheard send-ahead audio.
+
 ## [0.1.13] - 2026-12-01
 
 - On worker task failure, cancel sibling forwarder/recv tasks before transport
