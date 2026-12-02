@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.17] - 2026-12-02
+
+- `wait_until_call_ready` timeout path requires both `_call_ready` and
+  `_ready_emitted`. A deadline cancel mid-`_mark_call_ready` (flag set, event
+  not) must raise `TimeoutError` instead of returning success while the
+  forwarder is still blocked.
+
 ## [0.1.16] - 2026-12-02
 
 - `wait_until_call_ready` only succeeds when `_ready_emitted` is set by
