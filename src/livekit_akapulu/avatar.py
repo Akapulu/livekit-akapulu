@@ -65,6 +65,10 @@ _SESSION_TIMEOUT_SECS = 180.0
 _READY_VIDEO_FRAMES = 5
 
 
+class _WorkerTransportClosed(RuntimeError):
+    """Worker sockets closed while the agent session is still running."""
+
+
 class AvatarSession(BaseAvatarSession):
     """Send assistant audio to the Akapulu GPU worker over LiveKit transport."""
 
@@ -100,6 +104,7 @@ class AvatarSession(BaseAvatarSession):
             except ValueError as exc:
                 raise RuntimeError("session_id must be a UUID") from exc
         self._audio_buffer: QueueAudioOutput | None = None
+        self._agent_session: AgentSession | None = None
         self._main_atask: asyncio.Task | None = None
         self._http: aiohttp.ClientSession | None = None
         self._audio_resampler: rtc.AudioResampler | None = None
@@ -185,6 +190,7 @@ class AvatarSession(BaseAvatarSession):
             reused_session,
         )
 
+        self._agent_session = agent_session
         self._audio_buffer = QueueAudioOutput(sample_rate=SAMPLE_RATE, wait_playback_start=True)
         await self._audio_buffer.start()
         self._audio_buffer.on("clear_buffer", self._on_clear_buffer)
@@ -229,6 +235,29 @@ class AvatarSession(BaseAvatarSession):
 
         task = asyncio.create_task(_interrupt())
         task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
+
+    async def _on_worker_transport_lost(self) -> None:
+        """Mark active speech interrupted, then finish outstanding playout.
+
+        ``notify_playback_finished(interrupted=True)`` alone is not enough:
+        generation only truncates chat history when the speech handle itself is
+        interrupted. Interrupt the session first so unheard suffix is not saved
+        as a full reply.
+        """
+        if self._idle_event is not None and not self._idle_event.is_set():
+            self._idle_event.set()
+        session = self._agent_session
+        if session is not None:
+            try:
+                await session.interrupt(force=True)
+            except RuntimeError:
+                logger.info(
+                    "akapulu avatar session interrupt skipped after worker loss",
+                    exc_info=True,
+                )
+        # Interrupt schedules clear_buffer asynchronously; finish here so
+        # wait_for_playout cannot hang if that task has not run yet.
+        self._finish_pending_playback(interrupted=True)
 
     def _resample_audio(self, frame: rtc.AudioFrame) -> Iterator[rtc.AudioFrame]:
         if self._audio_resampler is not None and frame.sample_rate != self._audio_resampler._input_rate:
@@ -747,17 +776,20 @@ class AvatarSession(BaseAvatarSession):
             await utils.aio.cancel_and_wait(*pending)
             if not self._closed:
                 # Worker sockets ended while the room/agent are still up.
-                # Finish outstanding playout so wait_for_playout cannot hang.
-                self._finish_pending_playback(interrupted=True)
-                raise RuntimeError("akapulu avatar worker transport closed")
+                await self._on_worker_transport_lost()
+                raise _WorkerTransportClosed(
+                    "akapulu avatar worker transport closed"
+                )
         except asyncio.CancelledError:
+            raise
+        except _WorkerTransportClosed:
             raise
         except Exception:
             if self._closed:
                 logger.info("akapulu avatar main task stopped after hangup")
                 return
             logger.exception("akapulu avatar main task failed")
-            self._finish_pending_playback(interrupted=True)
+            await self._on_worker_transport_lost()
             raise
         finally:
             if control is not None and not control.closed:
@@ -774,6 +806,7 @@ class AvatarSession(BaseAvatarSession):
         self._audio_ready.set()
         self._call_ready.set()
         self._finish_pending_playback(interrupted=True)
+        self._agent_session = None
         if self._audio_ws is not None and not self._audio_ws.closed:
             await self._audio_ws.close()
             self._audio_ws = None
