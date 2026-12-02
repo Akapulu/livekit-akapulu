@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.13] - 2026-12-01
+
+- On worker task failure, cancel sibling forwarder/recv tasks before transport
+  loss handling, and do not wake the idle wait. That path was racing a
+  successful `interrupted=False` playout finish into chat history.
+
 ## [0.1.12] - 2026-12-01
 
 - Stop writing/clearing base `AvatarSession._agent_session` so `aclose` can
