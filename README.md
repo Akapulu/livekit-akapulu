@@ -25,10 +25,11 @@ from livekit_akapulu import AvatarSession
 
 avatar = AvatarSession(show_ai_label=True)
 await avatar.start(agent_session, ctx.room)
+await agent_session.start(room=ctx.room, agent=my_agent)
 await avatar.wait_until_call_ready()
 ```
 
-`AvatarSession.start` mints the Avatar participant JWT (`publish_on_behalf` of your agent), `POST /api/live-sessions/` with `transport=livekit`, opens the worker sockets, and forwards assistant PCM. Credentials come from the environment: `AKAPULU_API_KEY`, `AKAPULU_AVATAR_ID`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`.
+`AvatarSession.start` mints the Avatar participant JWT (`publish_on_behalf` of your agent), `POST /api/live-sessions/` with `transport=livekit`, opens the worker sockets, and forwards assistant PCM. Connect the agent room (`agent_session.start`) before `wait_until_call_ready`: that wait needs the room connected so it can see Avatar video. Credentials come from the environment: `AKAPULU_API_KEY`, `AKAPULU_AVATAR_ID`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`.
 
 ### Connect helper (create room + session from your server)
 
@@ -46,6 +47,7 @@ livekit_url, room_name, agent_token, browser_token, session_id = (
 )
 avatar = AvatarSession(session_id=session_id)
 await avatar.start(agent_session, room)
+await agent_session.start(room=room, agent=my_agent)
 await avatar.wait_until_call_ready()
 ```
 
