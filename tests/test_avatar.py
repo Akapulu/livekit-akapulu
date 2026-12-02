@@ -171,19 +171,27 @@ def test_clear_buffer_finishes_pending_even_before_forward() -> None:
         )
 
 
-def test_worker_transport_close_finishes_pending_and_raises() -> None:
+def test_worker_transport_close_interrupts_session_then_raises() -> None:
+    if "async def _on_worker_transport_lost(" not in _AVATAR:
+        raise RuntimeError("avatar missing _on_worker_transport_lost")
+    lost = _AVATAR.split("async def _on_worker_transport_lost(", 1)[1].split(
+        "def _resample_audio(", 1
+    )[0]
+    if "await session.interrupt(force=True)" not in lost:
+        raise RuntimeError(
+            "worker transport loss must interrupt the AgentSession speech handle"
+        )
+    if "_finish_pending_playback(interrupted=True)" not in lost:
+        raise RuntimeError(
+            "worker transport loss must still finish pending playout if interrupt fails"
+        )
     main = _AVATAR.split("async def _main_task(", 1)[1].split(
         "async def aclose(", 1
     )[0]
-    if 'raise RuntimeError("akapulu avatar worker transport closed")' not in main:
-        raise RuntimeError("_main_task does not raise on unexpected worker close")
-    before_raise, _after = main.split(
-        'raise RuntimeError("akapulu avatar worker transport closed")', 1
-    )
-    if "_finish_pending_playback(interrupted=True)" not in before_raise:
-        raise RuntimeError(
-            "worker transport close must finish pending playout before raise"
-        )
+    if "await self._on_worker_transport_lost()" not in main:
+        raise RuntimeError("_main_task does not call _on_worker_transport_lost")
+    if "_WorkerTransportClosed" not in main:
+        raise RuntimeError("_main_task does not raise _WorkerTransportClosed")
     aclose = _AVATAR.split("async def aclose(", 1)[1]
     if "_finish_pending_playback(interrupted=True)" not in aclose:
         raise RuntimeError("aclose does not finish pending playback")
@@ -198,5 +206,5 @@ if __name__ == "__main__":
     test_wait_until_call_ready_does_not_cancel_watch_on_ready()
     test_avatar_uses_session_id_not_landing_name()
     test_clear_buffer_finishes_pending_even_before_forward()
-    test_worker_transport_close_finishes_pending_and_raises()
+    test_worker_transport_close_interrupts_session_then_raises()
     print("ok")

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.11] - 2026-12-01
+
+- On unexpected worker socket close, interrupt the `AgentSession` speech
+  handle (`force=True`) before finishing playout so chat history does not
+  keep unheard reply text as a full turn.
+
 ## [0.1.10] - 2026-12-01
 
 - Finish outstanding `QueueAudioOutput` playout on interrupt even when no
