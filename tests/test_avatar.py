@@ -195,6 +195,17 @@ def test_worker_transport_close_interrupts_session_then_raises() -> None:
     aclose = _AVATAR.split("async def aclose(", 1)[1]
     if "_finish_pending_playback(interrupted=True)" not in aclose:
         raise RuntimeError("aclose does not finish pending playback")
+    if "self._agent_session = None" in aclose.split("await super().aclose()", 1)[0]:
+        raise RuntimeError(
+            "aclose must not clear base _agent_session before super().aclose()"
+        )
+    start = _AVATAR.split("async def start(", 1)[1].split(
+        "def _finish_pending_playback(", 1
+    )[0]
+    if "self._agent_session = agent_session" in start:
+        raise RuntimeError(
+            "start must not reassign base-owned _agent_session after super().start()"
+        )
 
 
 if __name__ == "__main__":
