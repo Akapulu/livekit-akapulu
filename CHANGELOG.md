@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.16] - 2026-12-02
+
+- `wait_until_call_ready` only succeeds when `_ready_emitted` is set by
+  `_mark_call_ready`. Worker loss still wakes `_call_ready` so the forwarder
+  does not hang, but the public wait raises instead of treating that wake as
+  a successful start. `_forward_audio` exits on the same non-ready wake.
+- Reject `ws://` audio stream URLs when the control socket is `wss://`, so
+  assistant speech is not sent in plaintext over a TLS session.
+
 ## [0.1.15] - 2026-12-02
 
 - On worker socket loss, connect failure, or video-ready failure, interrupt the
