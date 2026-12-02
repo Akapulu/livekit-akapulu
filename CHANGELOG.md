@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.15] - 2026-12-02
+
+- On worker socket loss, connect failure, or video-ready failure, interrupt the
+  active reply, finish pending playout, then `AgentSession.shutdown(drain=False)`
+  and close the audio queue. Otherwise later replies hang forever on
+  `wait_for_playout` with nobody reading `QueueAudioOutput`.
+- README: show `agent_session.start` before `wait_until_call_ready` so the room
+  is connected when the video watch runs.
+
 ## [0.1.14] - 2026-12-01
 
 - On interrupt, report playback position as `min(sent PCM, wall clock since
