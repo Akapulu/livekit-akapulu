@@ -31,8 +31,6 @@ LIVEKIT_AVATAR_NAME = "Avatar"
 # LiveKit participant identity / name for the browser.
 LIVEKIT_BROWSER_IDENTITY = "You"
 LIVEKIT_BROWSER_NAME = "You"
-STATUS_TOPIC = "akapulu.avatar.status"
-SPEAKING_TOPIC = "akapulu.avatar.speaking"
 SAMPLE_RATE = 24000
 ROOM_EMPTY_TIMEOUT_SECS = 2 * 60 * 60
 _PROD_DJANGO_ORIGIN = "https://akapulu.com"

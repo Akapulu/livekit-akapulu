@@ -2,7 +2,7 @@
 
 LiveKit Agents plugin for an [Akapulu Labs](https://akapulu.com) talking avatar. Maintained by Akapulu Labs.
 
-`AvatarSession` sits on your LiveKit Agents voice session. It sends assistant audio to the Akapulu Labs worker. The worker joins the LiveKit room for that call and publishes the avatar video and audio. Your voice agent itself does not publish the face.
+`AvatarSession` sits on your LiveKit Agents voice session. It streams assistant audio to the Akapulu Labs worker over LiveKit DataStream. The worker joins the LiveKit room for that call and publishes the avatar video and audio. Your voice agent itself does not publish the face.
 
 Requires `livekit-agents` 1.8 or newer.
 
@@ -29,7 +29,7 @@ await agent_session.start(room=ctx.room, agent=my_agent)
 await avatar.wait_until_call_ready()
 ```
 
-`AvatarSession.start` mints the Avatar participant JWT (`publish_on_behalf` of your agent), `POST /api/live-sessions/` with `transport=livekit`, opens the worker sockets, and forwards assistant PCM. Connect the agent room (`agent_session.start`) before `wait_until_call_ready`: that wait needs the room connected so it can see Avatar video. Credentials come from the environment: `AKAPULU_API_KEY`, `AKAPULU_AVATAR_ID`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`.
+`AvatarSession.start` mints the Avatar participant JWT (`publish_on_behalf` of your agent), `POST /api/live-sessions/` with `transport=livekit`, and wires `DataStreamAudioOutput` as the agent audio tail. Connect the agent room (`agent_session.start`) before `wait_until_call_ready`: that wait needs the room connected so it can see Avatar video. Credentials come from the environment: `AKAPULU_API_KEY`, `AKAPULU_AVATAR_ID`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`.
 
 ### Connect helper (create room + session from your server)
 
@@ -51,12 +51,16 @@ await agent_session.start(room=room, agent=my_agent)
 await avatar.wait_until_call_ready()
 ```
 
-## Status and speaking topics
+## DataStream audio and RPC
 
-While the worker boots, the plugin republishes loading status on LiveKit data topic `akapulu.avatar.status` (`call_is_ready`, `completion_percent`, `latest_update_text`). Bot speaking edges go on `akapulu.avatar.speaking`. Keep the loading UI up until `call_is_ready` is true. `wait_until_call_ready()` waits until this session has decoded enough Avatar video frames. Await it before greeting.
+Assistant PCM is sent on LiveKit byte stream topic `lk.audio_stream` to the Avatar participant identity (default `Avatar`). Stream attributes carry `sample_rate` and `num_channels` (24 kHz mono from this plugin).
 
-## Wire format
+The agent registers RPC handlers on the local participant. The Avatar worker calls:
 
-- ingest audio: `A` + uint32 sequence + 24 kHz s16 PCM
-- speaking: `{"type":"speaking","who":"bot"|"user","state":"started"|"stopped"|"interrupted"}`
-- worker `{"type":"idle"}` after the last live speech PCM is published
+| RPC method | Direction | Purpose |
+|------------|-----------|---------|
+| `lk.clear_buffer` | agent receives | Barge-in: discard queued ingest audio |
+| `lk.playback_finished` | agent receives | End of a spoken segment (`playback_position`, `interrupted`) |
+| `lk.playback_started` | agent receives | First frame of a segment is playing (used when `wait_playback_start=True`) |
+
+`wait_until_call_ready()` waits until the Avatar participant has published a video track. Await it before greeting.
