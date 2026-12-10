@@ -7,8 +7,6 @@ from livekit_akapulu.call import (
     LIVEKIT_BROWSER_IDENTITY,
     LIVEKIT_BROWSER_NAME,
     SAMPLE_RATE,
-    SPEAKING_TOPIC,
-    STATUS_TOPIC,
     create_akapulu_livekit_call,
     mint_avatar_token,
     mint_participant_token,
@@ -16,14 +14,12 @@ from livekit_akapulu.call import (
 )
 
 __all__ = [
+    "AvatarSession",
     "LIVEKIT_AVATAR_IDENTITY",
     "LIVEKIT_AVATAR_NAME",
     "LIVEKIT_BROWSER_IDENTITY",
     "LIVEKIT_BROWSER_NAME",
     "SAMPLE_RATE",
-    "SPEAKING_TOPIC",
-    "STATUS_TOPIC",
-    "AvatarSession",
     "create_akapulu_livekit_call",
     "mint_avatar_token",
     "mint_participant_token",

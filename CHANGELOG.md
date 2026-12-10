@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.18] - 2026-12-10
+
+- `AvatarSession` streams assistant audio with LiveKit `DataStreamAudioOutput`
+  (`lk.audio_stream`, `lk.clear_buffer`, `lk.playback_finished`,
+  `lk.playback_started`). Worker websocket ingest and `QueueAudioOutput`
+  forwarding are removed.
+- `wait_until_call_ready` waits for the Avatar video track publication only
+  (no worker control socket or multi-frame decode gate).
+- Package exports: `AvatarSession` is listed first; `SPEAKING_TOPIC` and
+  `STATUS_TOPIC` are removed.
+
 ## [0.1.17] - 2026-12-02
 
 - `wait_until_call_ready` timeout path requires both `_call_ready` and
