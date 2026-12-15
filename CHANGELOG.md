@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.19] - 2026-12-15
+
+- Drop `wait_until_call_ready`. Callers use base `AvatarSession.wait_for_join`,
+  which waits for the Avatar participant and its video track.
+- `aclose` only closes the plugin HTTP session and calls the base close. It no
+  longer tracks a custom ready event or the DataStream sink.
+
 ## [0.1.18] - 2026-12-10
 
 - `AvatarSession` streams assistant audio with LiveKit `DataStreamAudioOutput`

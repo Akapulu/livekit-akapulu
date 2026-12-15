@@ -6,7 +6,7 @@ and replaces the agent audio tail with ``DataStreamAudioOutput`` (byte stream
 topic ``lk.audio_stream`` plus playback RPCs).
 
 Pass ``session_id`` from ``create_akapulu_livekit_call`` (or a prior live-sessions
-POST) to skip mint + POST. Await ``wait_until_call_ready`` before greeting.
+POST) to skip mint + POST. Await ``wait_for_join`` before greeting.
 
 ``AKAPULU_API_KEY`` and ``AKAPULU_AVATAR_ID`` come from the environment
 (``AKAPULU_API_KEY`` only when this session must POST). The API origin is the
@@ -15,7 +15,6 @@ Akapulu Labs production API.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
 import uuid
@@ -27,7 +26,6 @@ from livekit.agents import (
     AgentSession,
     NotGivenOr,
     get_job_context,
-    utils,
 )
 from livekit.agents.utils import is_given
 from livekit.agents.voice.avatar import (
@@ -46,8 +44,6 @@ from livekit_akapulu.call import (
 )
 
 logger = logging.getLogger("akapulu.livekit.avatar")
-
-_SESSION_TIMEOUT_SECS = 180.0
 
 
 class AvatarSession(BaseAvatarSession):
@@ -85,10 +81,6 @@ class AvatarSession(BaseAvatarSession):
             except ValueError as exc:
                 raise RuntimeError("session_id must be a UUID") from exc
         self._http: aiohttp.ClientSession | None = None
-        self._datastream_output: DataStreamAudioOutput | None = None
-        self._call_ready = asyncio.Event()
-        self._ready_emitted = False
-        self._closed = False
 
     @property
     def avatar_identity(self) -> str:
@@ -157,64 +149,19 @@ class AvatarSession(BaseAvatarSession):
             reused_session,
         )
 
-        self._datastream_output = DataStreamAudioOutput(
-            room=room,
-            destination_identity=self._avatar_participant_identity,
-            sample_rate=SAMPLE_RATE,
-            wait_remote_track=rtc.TrackKind.KIND_VIDEO,
-            wait_playback_start=True,
+        agent_session.output.replace_audio_tail(
+            DataStreamAudioOutput(
+                room=room,
+                destination_identity=self._avatar_participant_identity,
+                sample_rate=SAMPLE_RATE,
+                wait_remote_track=rtc.TrackKind.KIND_VIDEO,
+                wait_playback_start=True,
+            ),
         )
-        agent_session.output.replace_audio_tail(self._datastream_output)
-
-    async def wait_until_call_ready(self, *, timeout: float = _SESSION_TIMEOUT_SECS) -> None:
-        """Wait until the Avatar participant has published a video track."""
-        if self._ready_emitted:
-            return
-        if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
-            raise RuntimeError(f"akapulu avatar call_is_ready timeout is {timeout!r}")
-        if self._room is None:
-            raise RuntimeError("akapulu avatar start() was not called")
-
-        try:
-            await asyncio.wait_for(self._wait_avatar_video_ready(), timeout=timeout)
-        except asyncio.TimeoutError as exc:
-            raise TimeoutError(
-                f"akapulu avatar call_is_ready was not set within {timeout}s"
-            ) from exc
-
-    async def _wait_avatar_video_ready(self) -> None:
-        assert self._room is not None
-        if self._closed:
-            raise RuntimeError("akapulu avatar closed before call_is_ready")
-        await utils.wait_for_participant(
-            room=self._room,
-            identity=self._avatar_participant_identity,
-            include_local=True,
-        )
-        if self._closed:
-            raise RuntimeError("akapulu avatar closed before call_is_ready")
-        await utils.wait_for_track_publication(
-            room=self._room,
-            identity=self._avatar_participant_identity,
-            kind=rtc.TrackKind.KIND_VIDEO,
-            include_local=True,
-        )
-        if self._closed:
-            raise RuntimeError("akapulu avatar closed before call_is_ready")
-        if self._ready_emitted:
-            return
-        self._ready_emitted = True
-        self._call_ready.set()
-        logger.info("akapulu avatar call_is_ready (Avatar video track published)")
 
     async def aclose(self) -> None:
         """Release HTTP resources before the LiveKit room disconnects."""
-        if self._closed and self._http is None:
-            return
-        self._closed = True
-        self._call_ready.set()
         if self._http is not None and not self._http.closed:
             await self._http.close()
-            self._http = None
-        self._datastream_output = None
+        self._http = None
         await super().aclose()

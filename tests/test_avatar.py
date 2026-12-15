@@ -10,9 +10,7 @@ _AVATAR = (
 def test_avatar_uses_datastream_audio_output() -> None:
     if "DataStreamAudioOutput" not in _AVATAR:
         raise RuntimeError("avatar does not import DataStreamAudioOutput")
-    start = _AVATAR.split("async def start(", 1)[1].split(
-        "async def wait_until_call_ready(", 1
-    )[0]
+    start = _AVATAR.split("async def start(", 1)[1].split("async def aclose(", 1)[0]
     if "replace_audio_tail" not in start:
         raise RuntimeError("start does not replace agent audio tail")
     if "wait_remote_track=rtc.TrackKind.KIND_VIDEO" not in start:
@@ -33,10 +31,14 @@ def test_avatar_has_no_websocket_path() -> None:
         "SPEAKING_TOPIC",
         "STATUS_TOPIC",
         "_WorkerTransportClosed",
+        "wait_until_call_ready",
+        "_wait_avatar_video_ready",
+        "_call_ready",
+        "_ready_emitted",
     )
     for token in forbidden:
         if token in _AVATAR:
-            raise RuntimeError(f"avatar still references removed websocket path: {token!r}")
+            raise RuntimeError(f"avatar still references removed path: {token!r}")
 
 
 def test_avatar_uses_shared_call_helpers() -> None:
@@ -57,32 +59,15 @@ def test_avatar_uses_session_id_not_landing_name() -> None:
         raise RuntimeError("start still accepts LiveKit secret kwargs")
 
 
-def test_wait_until_call_ready_waits_for_video_track() -> None:
-    wait = _AVATAR.split("async def wait_until_call_ready(", 1)[1].split(
-        "async def _wait_avatar_video_ready(", 1
-    )[0]
-    if "_wait_avatar_video_ready" not in wait:
-        raise RuntimeError("wait_until_call_ready does not delegate to video ready wait")
-    ready_fn = _AVATAR.split("async def _wait_avatar_video_ready(", 1)[1].split(
-        "async def aclose(", 1
-    )[0]
-    if "wait_for_track_publication" not in ready_fn:
-        raise RuntimeError("_wait_avatar_video_ready does not wait for video publication")
-    if "KIND_VIDEO" not in ready_fn:
-        raise RuntimeError("_wait_avatar_video_ready does not require video kind")
-    if "_READY_VIDEO_FRAMES" in _AVATAR:
-        raise RuntimeError("avatar still uses multi-frame decode gate")
-
-
 def test_avatar_aclose_closes_http_only() -> None:
     aclose = _AVATAR.split("async def aclose(self) -> None:", 1)[1]
     if "self._http.close()" not in aclose:
         raise RuntimeError("aclose does not close the HTTP session")
     if "_audio_ws" in aclose:
         raise RuntimeError("aclose still references audio websocket")
-    start = _AVATAR.split("async def start(", 1)[1].split(
-        "async def wait_until_call_ready(", 1
-    )[0]
+    if "DataStreamAudioOutput.aclose" in aclose or "._datastream_output.aclose" in aclose:
+        raise RuntimeError("aclose must not call DataStreamAudioOutput.aclose")
+    start = _AVATAR.split("async def start(", 1)[1].split("async def aclose(", 1)[0]
     if "self._agent_session = agent_session" in start:
         raise RuntimeError(
             "start must not reassign base-owned _agent_session after super().start()"
@@ -94,6 +79,5 @@ if __name__ == "__main__":
     test_avatar_has_no_websocket_path()
     test_avatar_uses_shared_call_helpers()
     test_avatar_uses_session_id_not_landing_name()
-    test_wait_until_call_ready_waits_for_video_track()
     test_avatar_aclose_closes_http_only()
     print("ok")
