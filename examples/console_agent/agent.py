@@ -94,10 +94,9 @@ async def voice_bot(ctx: agents.JobContext) -> None:
     await avatar.start(session, room=ctx.room)
     ctx.add_shutdown_callback(avatar.aclose)
     await session.start(room=ctx.room, agent=Assistant())
-    # Mute Flux until call_is_ready so speech during load is not a turn.
+    # Mute Flux until the avatar joins so speech during load is not a turn.
     session.input.set_audio_enabled(False)
     await avatar.wait_for_join(timeout=_AVATAR_JOIN_TIMEOUT_SECS)
-    await avatar.wait_until_call_ready(timeout=_AVATAR_JOIN_TIMEOUT_SECS)
     session.input.set_audio_enabled(True)
     await session.generate_reply(
         instructions="Greet the user briefly and offer to help.",

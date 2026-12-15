@@ -13,12 +13,14 @@ def test_console_agent_exists_and_gates_stt() -> None:
     if "AvatarSession" not in text:
         raise RuntimeError("console agent does not use AvatarSession")
     mute = text.find("session.input.set_audio_enabled(False)")
-    wait = text.find("await avatar.wait_until_call_ready")
+    wait = text.find("await avatar.wait_for_join")
     unmute = text.find("session.input.set_audio_enabled(True)")
     if not (0 <= mute < wait < unmute):
         raise RuntimeError(
             f"console agent STT mute order wrong: mute={mute} wait={wait} unmute={unmute}"
         )
+    if "wait_until_call_ready" in text:
+        raise RuntimeError("console agent still calls wait_until_call_ready")
     if "agent_name=" in text or "_AGENT_NAME" in text:
         raise RuntimeError(
             "console agent must stay unnamed so Console auto-dispatches"
