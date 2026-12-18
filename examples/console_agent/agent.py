@@ -4,9 +4,9 @@ Run from this directory (with env loaded):
 
     python agent.py dev
 
-Then open your LiveKit Cloud project → Agents → Launch Console, and talk
-to the agent. The Akapulu worker publishes the face as the Avatar
-participant.
+Then open your LiveKit Cloud project → Agents → Launch Console, select
+akapulu-labs-agent, and talk to the agent. The Akapulu worker publishes
+the face as the Avatar participant.
 
 Requires LIVEKIT_* (Cloud project with Inference) plus AKAPULU_*.
 """
@@ -68,8 +68,8 @@ class Assistant(Agent):
 server = AgentServer()
 
 
-# Unnamed so Console auto-dispatches when no agent is selected.
-@server.rtc_session()
+# Named so Agent Console lists and dispatches this worker explicitly.
+@server.rtc_session(agent_name="akapulu-labs-agent")
 async def voice_bot(ctx: agents.JobContext) -> None:
     _require_env()
 
