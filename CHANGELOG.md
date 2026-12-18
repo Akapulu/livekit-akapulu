@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `examples/console_agent`: register as `akapulu-labs-agent` so Agent Console
+  lists and dispatches the local worker by name (was unnamed auto-dispatch).
+
 ## [0.1.19] - 2026-12-15
 
 - Drop `wait_until_call_ready`. Callers use base `AvatarSession.wait_for_join`,

@@ -21,12 +21,14 @@ def test_console_agent_exists_and_gates_stt() -> None:
         )
     if "wait_until_call_ready" in text:
         raise RuntimeError("console agent still calls wait_until_call_ready")
-    if "agent_name=" in text or "_AGENT_NAME" in text:
+    if 'agent_name="akapulu-labs-agent"' not in text:
         raise RuntimeError(
-            "console agent must stay unnamed so Console auto-dispatches"
+            'console agent must register as agent_name="akapulu-labs-agent"'
         )
-    if "@server.rtc_session()" not in text:
-        raise RuntimeError("console agent must use @server.rtc_session()")
+    if "@server.rtc_session(agent_name=" not in text:
+        raise RuntimeError(
+            "console agent must use @server.rtc_session(agent_name=...)"
+        )
 
 
 if __name__ == "__main__":
