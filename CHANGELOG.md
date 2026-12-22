@@ -5,6 +5,14 @@
 - `examples/console_agent`: register as `akapulu-labs-agent` so Agent Console
   lists and dispatches the local worker by name (was unnamed auto-dispatch).
 
+## [0.1.20] - 2026-12-22
+
+- Default avatar participant identity and name are `akapulu-avatar-agent`.
+- `AvatarSession` and `post_akapulu_livekit_session` accept `conn_options`
+  for the live-sessions POST timeout and retries.
+- Start log uses a constant message and puts `session_id` and `avatar_id` in
+  `extra`.
+
 ## [0.1.19] - 2026-12-15
 
 - Drop `wait_until_call_ready`. Callers use base `AvatarSession.wait_for_join`,

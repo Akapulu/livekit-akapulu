@@ -33,6 +33,12 @@ def test_django_origin_is_prod_only() -> None:
         raise RuntimeError("django_origin still reads AKAPULU_API_URL")
     if "LIVEKIT_AVATAR_IDENTITY" not in _CALL or "LIVEKIT_BROWSER_IDENTITY" not in _CALL:
         raise RuntimeError("LiveKit participant constants were not renamed")
+    if 'LIVEKIT_AVATAR_IDENTITY = "akapulu-avatar-agent"' not in _CALL:
+        raise RuntimeError("default avatar identity is not akapulu-avatar-agent")
+    if "conn_options: APIConnectOptions" not in _CALL:
+        raise RuntimeError("post helper does not accept conn_options")
+    if "sock_connect=conn_options.timeout" not in _CALL:
+        raise RuntimeError("post helper does not use conn_options timeout")
 
 
 if __name__ == "__main__":

@@ -22,8 +22,10 @@ import uuid
 import aiohttp
 from livekit import rtc
 from livekit.agents import (
+    DEFAULT_API_CONNECT_OPTIONS,
     NOT_GIVEN,
     AgentSession,
+    APIConnectOptions,
     NotGivenOr,
     get_job_context,
 )
@@ -57,6 +59,7 @@ class AvatarSession(BaseAvatarSession):
         avatar_participant_identity: str = LIVEKIT_AVATAR_IDENTITY,
         avatar_participant_name: str = LIVEKIT_AVATAR_NAME,
         show_ai_label: bool = True,
+        conn_options: APIConnectOptions = DEFAULT_API_CONNECT_OPTIONS,
     ) -> None:
         super().__init__()
         resolved_id = avatar_id if is_given(avatar_id) else os.getenv("AKAPULU_AVATAR_ID")
@@ -72,6 +75,7 @@ class AvatarSession(BaseAvatarSession):
         self._show_ai_label = show_ai_label
         self._avatar_participant_identity = avatar_participant_identity
         self._avatar_participant_name = avatar_participant_name
+        self._conn_options = conn_options
         self._session_id: str | None = None
         if is_given(session_id):
             if not isinstance(session_id, str) or not session_id.strip():
@@ -140,13 +144,15 @@ class AvatarSession(BaseAvatarSession):
                 room_url=livekit_url,
                 room_name=room.name,
                 avatar_token=avatar_token,
+                conn_options=self._conn_options,
             )
         logger.info(
-            "akapulu livekit session_id=%s api=%s avatar_id=%s reused_session=%s",
-            self._session_id,
-            self._api_origin,
-            self._avatar_id,
-            reused_session,
+            "started akapulu avatar session",
+            extra={
+                "session_id": self._session_id,
+                "avatar_id": self._avatar_id,
+                "reused_session": reused_session,
+            },
         )
 
         agent_session.output.replace_audio_tail(

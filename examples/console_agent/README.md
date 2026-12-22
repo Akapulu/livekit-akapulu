@@ -34,7 +34,7 @@ In the LiveKit Cloud UI (same project as your `LIVEKIT_*` keys):
 2. Select **akapulu-labs-agent** in the agent dropdown
 3. **Start session**
 
-The local worker registers as `akapulu-labs-agent` so Console can list and dispatch it. The Akapulu worker joins as `Avatar` and publishes the face and played audio. After you start a session, the avatar can take around **10 seconds** to load before the face is ready and the bot greets.
+The local worker registers as `akapulu-labs-agent` so Console can list and dispatch it. The Akapulu worker joins as `akapulu-avatar-agent` and publishes the face and played audio. After you start a session, the avatar can take around **10 seconds** to load before the face is ready and the bot greets.
 
 Local terminal audio only (no Cloud Console):
 
