@@ -53,6 +53,10 @@ def test_avatar_uses_session_id_not_landing_name() -> None:
         raise RuntimeError("avatar still uses conversation_session_id")
     if "session_id: NotGivenOr[str]" not in _AVATAR:
         raise RuntimeError("avatar missing session_id ctor arg")
+    if "conn_options: APIConnectOptions" not in _AVATAR:
+        raise RuntimeError("avatar missing conn_options ctor arg")
+    if '"started akapulu avatar session"' not in _AVATAR:
+        raise RuntimeError("avatar start log is not a constant message")
     if "api_url: NotGivenOr" in _AVATAR or "api_key: NotGivenOr" in _AVATAR:
         raise RuntimeError("avatar still accepts api_url/api_key ctor args")
     if "livekit_api_key: NotGivenOr" in _AVATAR:

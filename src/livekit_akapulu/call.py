@@ -17,17 +17,19 @@ then pass ``session_id`` into ``AvatarSession``, or let
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import uuid
 
 import aiohttp
 from livekit import api
+from livekit.agents import DEFAULT_API_CONNECT_OPTIONS, APIConnectOptions
 from livekit.agents.voice.room_io import ATTRIBUTE_PUBLISH_ON_BEHALF
 
 # LiveKit participant identity / name for the Akapulu Labs worker.
-LIVEKIT_AVATAR_IDENTITY = "Avatar"
-LIVEKIT_AVATAR_NAME = "Avatar"
+LIVEKIT_AVATAR_IDENTITY = "akapulu-avatar-agent"
+LIVEKIT_AVATAR_NAME = "akapulu-avatar-agent"
 # LiveKit participant identity / name for the browser.
 LIVEKIT_BROWSER_IDENTITY = "You"
 LIVEKIT_BROWSER_NAME = "You"
@@ -137,6 +139,7 @@ async def post_akapulu_livekit_session(
     room_url: str,
     room_name: str,
     avatar_token: str,
+    conn_options: APIConnectOptions = DEFAULT_API_CONNECT_OPTIONS,
 ) -> str:
     """POST ``/api/live-sessions/`` with ``transport=livekit``. Returns session_id."""
     if type(session) is not aiohttp.ClientSession:
@@ -158,24 +161,41 @@ async def post_akapulu_livekit_session(
     name = _required_text(room_name, "room_name")
     token = _required_text(avatar_token, "avatar_token")
     url = f"{origin}/api/live-sessions/"
-    async with session.post(
-        url,
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "avatar_id": avatar,
-            "show_ai_label": show_ai_label,
-            "transport": "livekit",
-            "room_url": url_room,
-            "room_name": name,
-            "avatar_token": token,
-        },
-    ) as response:
-        raw = await response.text()
-        if response.status != 200:
-            raise RuntimeError(f"POST /api/live-sessions/ returned {response.status} {raw}")
+    payload = {
+        "avatar_id": avatar,
+        "show_ai_label": show_ai_label,
+        "transport": "livekit",
+        "room_url": url_room,
+        "room_name": name,
+        "avatar_token": token,
+    }
+    raw = ""
+    for attempt in range(conn_options.max_retry + 1):
+        try:
+            async with session.post(
+                url,
+                headers={
+                    "Authorization": f"Bearer {key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=aiohttp.ClientTimeout(sock_connect=conn_options.timeout),
+            ) as response:
+                raw = await response.text()
+                status = response.status
+        except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            if attempt >= conn_options.max_retry:
+                raise RuntimeError("POST /api/live-sessions/ failed") from exc
+            await asyncio.sleep(conn_options.retry_interval)
+            continue
+        if status == 200:
+            break
+        error = RuntimeError(f"POST /api/live-sessions/ returned {status} {raw}")
+        if 400 <= status < 500 or attempt >= conn_options.max_retry:
+            raise error
+        await asyncio.sleep(conn_options.retry_interval)
+    else:
+        raise RuntimeError("POST /api/live-sessions/ failed")
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError as exc:
@@ -197,6 +217,7 @@ async def create_akapulu_livekit_call(
     agent_identity: str = "agent",
     browser_identity: str = LIVEKIT_BROWSER_IDENTITY,
     empty_timeout_secs: int = ROOM_EMPTY_TIMEOUT_SECS,
+    conn_options: APIConnectOptions = DEFAULT_API_CONNECT_OPTIONS,
 ) -> tuple[str, str, str, str, str]:
     """Return livekit_url, room_name, agent_token, browser_token, session_id.
 
@@ -259,5 +280,6 @@ async def create_akapulu_livekit_call(
         room_url=livekit_url,
         room_name=name,
         avatar_token=avatar_token,
+        conn_options=conn_options,
     )
     return livekit_url, name, agent_token, browser_token, session_id

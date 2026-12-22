@@ -53,7 +53,7 @@ await avatar.wait_for_join()
 
 ## DataStream audio and RPC
 
-Assistant PCM is sent on LiveKit byte stream topic `lk.audio_stream` to the Avatar participant identity (default `Avatar`). Stream attributes carry `sample_rate` and `num_channels` (24 kHz mono from this plugin).
+Assistant PCM is sent on LiveKit byte stream topic `lk.audio_stream` to the avatar participant identity (default `akapulu-avatar-agent`). Stream attributes carry `sample_rate` and `num_channels` (24 kHz mono from this plugin).
 
 The agent registers RPC handlers on the local participant. The Avatar worker calls:
 
